@@ -971,6 +971,51 @@ describe('buffer-views-tests', () => {
         }
     });
 
+    it('setStructuredValues pads vec3 elements in arrays', () => {
+        const code = `
+            struct Shape {
+                id: u32,
+                points: array<vec3f, 3>,
+            };
+            @group(0) @binding(0) var<storage> points: array<vec3f, 3>;
+            @group(0) @binding(1) var<storage> shape: Shape;
+            @group(0) @binding(2) var<storage> nested: array<array<vec3f, 2>, 2>;
+        `;
+        const { points, shape, nested } = makeShaderDataDefinitions(code).storages;
+        const tests = [
+            {
+                def: points,
+                data: [[1, 2, 3], [4, 5, 6], [7, 8, 9]],
+                expected: [1, 2, 3, 0, 4, 5, 6, 0, 7, 8, 9, 0],
+            },
+            {
+                def: points,
+                data: [[1, 2, 3], [4, 5, 6], [7, 8, 9]].map(v => new Float32Array(v)),
+                expected: [1, 2, 3, 0, 4, 5, 6, 0, 7, 8, 9, 0],
+            },
+            {
+                def: shape,
+                data: { points: [[1, 2, 3], [4, 5, 6], [7, 8, 9]] },
+                expected: [0, 0, 0, 0, 1, 2, 3, 0, 4, 5, 6, 0, 7, 8, 9, 0],
+            },
+            {
+                def: nested,
+                data: [[[1, 2, 3], [4, 5, 6]], [[7, 8, 9], [10, 11, 12]]],
+                expected: [1, 2, 3, 0, 4, 5, 6, 0, 7, 8, 9, 0, 10, 11, 12, 0],
+            },
+        ];
+        for (const { def, data, expected } of tests) {
+            const arrayBuffer = new ArrayBuffer(def.size);
+            setStructuredValues(def, data, arrayBuffer);
+            assertArrayEqual(new Float32Array(arrayBuffer), expected);
+
+            // it should match the view
+            const view = makeStructuredView(def);
+            view.set(data);
+            assertArrayEqual(new Float32Array(view.arrayBuffer), expected);
+        }
+    });
+
     it('handles unsized arrays of structs', () => {
         const shader = `
             struct Test {
