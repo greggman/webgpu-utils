@@ -565,8 +565,10 @@ export function setTypedValues(typeDef: TypeDefinition, data: any, arrayBuffer: 
                 return;
             }
         }
+        // The stride is not always the size of the element. A vec3f is 12 bytes but takes 16 in an array.
+        const { size: stride } = getSizeAndAlignmentOfUnsizedArrayElementOfTypeDef(typeDef);
         data.forEach((newValue: any, ndx: number) => {
-            setTypedValues(elementType, newValue, arrayBuffer, offset + elementType.size * ndx);
+            setTypedValues(elementType, newValue, arrayBuffer, offset + stride * ndx);
         });
         return;
     }
